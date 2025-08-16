@@ -8,12 +8,11 @@ import {
   Pressable,
   Alert,
   TextInput,
-  Modal,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useTheme } from '../../contexts/ThemeContext';
+import { useTheme } from './../../contexts/ThemeContext';
 
 // Mock data
 const mockCartItems = [
@@ -80,8 +79,8 @@ export default function CheckoutScreen() {
   const [cartItems] = useState(mockCartItems);
   const [selectedAddress, setSelectedAddress] = useState(mockAddresses[0]);
   const [selectedPayment, setSelectedPayment] = useState(mockPaymentMethods[0]);
-  const [showAddressModal, setShowAddressModal] = useState(false);
-  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [addresses] = useState(mockAddresses);
+  const [paymentMethods] = useState(mockPaymentMethods);
   const [deliveryNotes, setDeliveryNotes] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -93,7 +92,37 @@ export default function CheckoutScreen() {
 
   const styles = createStyles(theme);
 
-  const handlePlaceOrder = async () => {
+  const handleAddressChange = () => {
+    const addressOptions = addresses.map((address, index) => ({
+      text: `${address.type} - ${address.address}`,
+      onPress: () => setSelectedAddress(address),
+    }));
+    
+    Alert.alert(
+      'Select Address',
+      'Choose your delivery address:',
+      [
+        ...addressOptions,
+        { text: 'Cancel', style: 'cancel' }
+      ]
+    );
+  };
+
+  const handlePaymentChange = () => {
+    const paymentOptions = paymentMethods.map((payment, index) => ({
+      text: `${payment.brand} •••• ${payment.last4}`,
+      onPress: () => setSelectedPayment(payment),
+    }));
+    
+    Alert.alert(
+      'Select Payment Method',
+      'Choose your payment method:',
+      [
+        ...paymentOptions,
+        { text: 'Cancel', style: 'cancel' }
+      ]
+    );
+  };
     setIsProcessing(true);
     
     // Simulate API call
@@ -272,7 +301,7 @@ export default function CheckoutScreen() {
             <Text style={styles.sectionTitle}>Delivery Address</Text>
             <Pressable 
               style={styles.changeButton}
-              onPress={() => setShowAddressModal(true)}
+              onPress={handleAddressChange}
             >
               <Text style={styles.changeButtonText}>Change</Text>
             </Pressable>
@@ -308,7 +337,7 @@ export default function CheckoutScreen() {
             <Text style={styles.sectionTitle}>Payment Method</Text>
             <Pressable 
               style={styles.changeButton}
-              onPress={() => setShowPaymentModal(true)}
+              onPress={handlePaymentChange}
             >
               <Text style={styles.changeButtonText}>Change</Text>
             </Pressable>
@@ -397,9 +426,6 @@ export default function CheckoutScreen() {
           )}
         </Pressable>
       </View>
-
-      <AddressModal />
-      <PaymentModal />
     </View>
   );
 }
