@@ -306,7 +306,7 @@ export default function CartScreen() {
         </View>
 <Pressable
   style={styles.checkoutButton}
-  onPress={() => router.push('/')} // Navigate to checkout
+onPress={() => router.push('./../components/Checkout')}
 >
   <Text style={styles.checkoutButtonText}>Proceed to Checkout</Text>
   <Ionicons name="arrow-forward" size={20} color="#ffffff" />
