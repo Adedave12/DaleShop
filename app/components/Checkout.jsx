@@ -12,7 +12,7 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useTheme } from './../../contexts/ThemeContext';
+import { useTheme } from '../../contexts/ThemeContext';
 
 // Mock data
 const mockCartItems = [
@@ -123,141 +123,37 @@ export default function CheckoutScreen() {
       ]
     );
   };
-    setIsProcessing(true);
-    
-    // Simulate API call
-    setTimeout(() => {
-      setIsProcessing(false);
-      Alert.alert(
-        'Order Placed!',
-        'Your order has been successfully placed. You will receive a confirmation email shortly.',
-        [
-          {
-            text: 'OK',
-            onPress: () => router.replace('/(tabs)/orders'),
-          },
-        ]
-      );
-    }, 2000);
+
+  const handlePlaceOrder = async () => {
+    Alert.alert(
+      'Confirm Order',
+      `Total: $${total.toFixed(2)}\n\nAre you sure you want to place this order?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Place Order',
+          onPress: () => {
+            setIsProcessing(true);
+            
+            // Simulate API call
+            setTimeout(() => {
+              setIsProcessing(false);
+              Alert.alert(
+                'Order Placed!',
+                'Your order has been successfully placed. You will receive a confirmation email shortly.',
+                [
+                  {
+                    text: 'OK',
+                    onPress: () => router.replace('/(tabs)/orders'),
+                  },
+                ]
+              );
+            }, 2000);
+          }
+        }
+      ]
+    );
   };
-
-  const AddressModal = () => (
-    <Modal
-      visible={showAddressModal}
-      animationType="slide"
-      presentationStyle="pageSheet"
-    >
-      <View style={[styles.modalContainer, { backgroundColor: theme.background }]}>
-        <View style={styles.modalHeader}>
-          <Text style={styles.modalTitle}>Select Address</Text>
-          <Pressable onPress={() => setShowAddressModal(false)}>
-            <Ionicons name="close" size={24} color={theme.text} />
-          </Pressable>
-        </View>
-        
-        <ScrollView style={styles.modalContent}>
-          {mockAddresses.map((address) => (
-            <Pressable
-              key={address.id}
-              style={[
-                styles.addressOption,
-                selectedAddress.id === address.id && styles.selectedOption
-              ]}
-              onPress={() => {
-                setSelectedAddress(address);
-                setShowAddressModal(false);
-              }}
-            >
-              <View style={styles.addressHeader}>
-                <View style={styles.addressTypeContainer}>
-                  <Ionicons 
-                    name={address.type === 'Home' ? 'home' : 'business'} 
-                    size={16} 
-                    color={theme.primary} 
-                  />
-                  <Text style={styles.addressType}>{address.type}</Text>
-                  {address.isDefault && (
-                    <View style={styles.defaultBadge}>
-                      <Text style={styles.defaultBadgeText}>Default</Text>
-                    </View>
-                  )}
-                </View>
-                {selectedAddress.id === address.id && (
-                  <Ionicons name="checkmark-circle" size={20} color={theme.success} />
-                )}
-              </View>
-              <Text style={styles.addressName}>{address.name}</Text>
-              <Text style={styles.addressText}>{address.address}</Text>
-              <Text style={styles.addressText}>{address.city}</Text>
-              <Text style={styles.addressPhone}>{address.phone}</Text>
-            </Pressable>
-          ))}
-          
-          <Pressable style={styles.addNewButton}>
-            <Ionicons name="add" size={20} color={theme.primary} />
-            <Text style={styles.addNewText}>Add New Address</Text>
-          </Pressable>
-        </ScrollView>
-      </View>
-    </Modal>
-  );
-
-  const PaymentModal = () => (
-    <Modal
-      visible={showPaymentModal}
-      animationType="slide"
-      presentationStyle="pageSheet"
-    >
-      <View style={[styles.modalContainer, { backgroundColor: theme.background }]}>
-        <View style={styles.modalHeader}>
-          <Text style={styles.modalTitle}>Select Payment Method</Text>
-          <Pressable onPress={() => setShowPaymentModal(false)}>
-            <Ionicons name="close" size={24} color={theme.text} />
-          </Pressable>
-        </View>
-        
-        <ScrollView style={styles.modalContent}>
-          {mockPaymentMethods.map((payment) => (
-            <Pressable
-              key={payment.id}
-              style={[
-                styles.paymentOption,
-                selectedPayment.id === payment.id && styles.selectedOption
-              ]}
-              onPress={() => {
-                setSelectedPayment(payment);
-                setShowPaymentModal(false);
-              }}
-            >
-              <View style={styles.paymentHeader}>
-                <View style={styles.paymentInfo}>
-                  <View style={styles.cardIcon}>
-                    <Ionicons 
-                      name="card" 
-                      size={20} 
-                      color={theme.primary} 
-                    />
-                  </View>
-                  <View>
-                    <Text style={styles.paymentBrand}>{payment.brand} •••• {payment.last4}</Text>
-                    <Text style={styles.paymentExpiry}>Expires {payment.expiryMonth}/{payment.expiryYear}</Text>
-                  </View>
-                </View>
-                {selectedPayment.id === payment.id && (
-                  <Ionicons name="checkmark-circle" size={20} color={theme.success} />
-                )}
-              </View>
-            </Pressable>
-          ))}
-          
-          <Pressable style={styles.addNewButton}>
-            <Ionicons name="add" size={20} color={theme.primary} />
-            <Text style={styles.addNewText}>Add New Card</Text>
-          </Pressable>
-        </ScrollView>
-      </View>
-    </Modal>
-  );
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -687,85 +583,5 @@ const createStyles = (theme) => StyleSheet.create({
     color: '#ffffff',
     fontSize: 16,
     fontWeight: '600',
-  },
-  modalContainer: {
-    flex: 1,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 60,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.borderLight,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: theme.text,
-  },
-  modalContent: {
-    flex: 1,
-    paddingHorizontal: 24,
-    paddingTop: 16,
-  },
-  addressOption: {
-    backgroundColor: theme.card,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
-    borderWidth: 2,
-    borderColor: 'transparent',
-    shadowColor: theme.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  paymentOption: {
-    backgroundColor: theme.card,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
-    borderWidth: 2,
-    borderColor: 'transparent',
-    shadowColor: theme.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  selectedOption: {
-    borderColor: theme.primary,
-  },
-  addressHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  paymentHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  addNewButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: theme.card,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 2,
-    borderColor: theme.border,
-    borderStyle: 'dashed',
-  },
-  addNewText: {
-    fontSize: 16,
-    color: theme.primary,
-    fontWeight: '600',
-    marginLeft: 8,
   },
 });
