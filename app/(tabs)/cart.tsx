@@ -11,6 +11,7 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { useTheme } from './../../contexts/ThemeContext';
 
 // Mock cart data
 const initialCartItems = [
@@ -47,6 +48,7 @@ const initialCartItems = [
 ];
 
 export default function CartScreen() {
+  const { theme, isDarkMode } = useTheme();
   const [cartItems, setCartItems] = useState(initialCartItems);
   const [promoCode, setPromoCode] = useState('');
   const [isPromoApplied, setIsPromoApplied] = useState(false);
@@ -95,6 +97,8 @@ export default function CartScreen() {
   const tax = (subtotal - promoDiscount) * 0.08;
   const total = subtotal - promoDiscount + shipping + tax;
 
+  const styles = createStyles(theme);
+
   const renderCartItem = (item) => (
     <View key={item.id} style={styles.cartItem}>
       <Image source={{ uri: item.image }} style={styles.itemImage} />
@@ -122,7 +126,7 @@ export default function CartScreen() {
           style={styles.removeButton}
           onPress={() => removeItem(item.id)}
         >
-          <Ionicons name="trash-outline" size={18} color="#EF4444" />
+          <Ionicons name="trash-outline" size={18} color={theme.error} />
         </Pressable>
         
         <View style={styles.quantityContainer}>
@@ -130,7 +134,7 @@ export default function CartScreen() {
             style={styles.quantityButton}
             onPress={() => updateQuantity(item.id, -1)}
           >
-            <Ionicons name="remove" size={16} color="#6B7280" />
+            <Ionicons name="remove" size={16} color={theme.textSecondary} />
           </Pressable>
           
           <Text style={styles.quantityText}>{item.quantity}</Text>
@@ -139,7 +143,7 @@ export default function CartScreen() {
             style={styles.quantityButton}
             onPress={() => updateQuantity(item.id, 1)}
           >
-            <Ionicons name="add" size={16} color="#6B7280" />
+            <Ionicons name="add" size={16} color={theme.textSecondary} />
           </Pressable>
         </View>
       </View>
@@ -148,15 +152,15 @@ export default function CartScreen() {
 
   if (cartItems.length === 0) {
     return (
-      <View style={styles.container}>
-        <StatusBar style="dark" />
+      <View style={[styles.container, { backgroundColor: theme.background }]}>
+        <StatusBar style={theme.statusBarStyle} />
         
         <View style={styles.header}>
           <Text style={styles.headerTitle}>Shopping Cart</Text>
         </View>
         
         <View style={styles.emptyCart}>
-          <Ionicons name="bag-outline" size={80} color="#D1D5DB" />
+          <Ionicons name="bag-outline" size={80} color={theme.disabled} />
           <Text style={styles.emptyTitle}>Your cart is empty</Text>
           <Text style={styles.emptySubtitle}>
             Add some products to get started
@@ -173,8 +177,8 @@ export default function CartScreen() {
   }
 
   return (
-    <View style={styles.container}>
-      <StatusBar style="dark" />
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar style={theme.statusBarStyle} />
       
       {/* Header */}
       <View style={styles.header}>
@@ -195,7 +199,7 @@ export default function CartScreen() {
           <Text style={styles.promoTitle}>Promo Code</Text>
           <View style={styles.promoContainer}>
             <View style={styles.promoInputContainer}>
-              <Ionicons name="pricetag-outline" size={20} color="#9CA3AF" />
+              <Ionicons name="pricetag-outline" size={20} color={theme.textMuted} />
               <Text
                 style={styles.promoInput}
                 onPress={() => {
@@ -229,7 +233,7 @@ export default function CartScreen() {
           </View>
           {isPromoApplied && (
             <View style={styles.promoSuccess}>
-              <Ionicons name="checkmark-circle" size={16} color="#10B981" />
+              <Ionicons name="checkmark-circle" size={16} color={theme.success} />
               <Text style={styles.promoSuccessText}>10% discount applied!</Text>
             </View>
           )}
@@ -281,7 +285,7 @@ export default function CartScreen() {
         {/* Free Shipping Banner */}
         {subtotal < 100 && (
           <View style={styles.shippingBanner}>
-            <Ionicons name="information-circle" size={20} color="#2563EB" />
+            <Ionicons name="information-circle" size={20} color={theme.primary} />
             <Text style={styles.shippingBannerText}>
               Add ${(100 - subtotal).toFixed(2)} more for FREE shipping!
             </Text>
@@ -300,25 +304,21 @@ export default function CartScreen() {
             {cartItems.reduce((sum, item) => sum + item.quantity, 0)} items
           </Text>
         </View>
-        <Pressable
-          style={styles.checkoutButton}
-          onPress={() => {
-            Alert.alert('Checkout', 'Proceeding to checkout...');
-            // In a real app, navigate to checkout screen
-          }}
-        >
-          <Text style={styles.checkoutButtonText}>Proceed to Checkout</Text>
-          <Ionicons name="arrow-forward" size={20} color="#ffffff" />
-        </Pressable>
+<Pressable
+  style={styles.checkoutButton}
+  onPress={() => router.push('/')} // Navigate to checkout
+>
+  <Text style={styles.checkoutButtonText}>Proceed to Checkout</Text>
+  <Ionicons name="arrow-forward" size={20} color="#ffffff" />
+</Pressable>
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
   },
   header: {
     flexDirection: 'row',
@@ -327,15 +327,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingTop: 60,
     paddingBottom: 16,
+    backgroundColor: theme.surface,
   },
   headerTitle: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: '#111827',
+    color: theme.text,
   },
   itemCount: {
     fontSize: 16,
-    color: '#6B7280',
+    color: theme.textSecondary,
   },
   content: {
     flex: 1,
@@ -345,11 +346,11 @@ const styles = StyleSheet.create({
   },
   cartItem: {
     flexDirection: 'row',
-    backgroundColor: '#ffffff',
+    backgroundColor: theme.card,
     borderRadius: 16,
     padding: 16,
     marginBottom: 16,
-    shadowColor: '#000',
+    shadowColor: theme.shadow,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
@@ -360,6 +361,7 @@ const styles = StyleSheet.create({
     height: 80,
     borderRadius: 12,
     resizeMode: 'cover',
+    backgroundColor: theme.surfaceSecondary,
   },
   itemDetails: {
     flex: 1,
@@ -368,7 +370,7 @@ const styles = StyleSheet.create({
   itemName: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#111827',
+    color: theme.text,
     marginBottom: 6,
     lineHeight: 20,
   },
@@ -379,7 +381,7 @@ const styles = StyleSheet.create({
   },
   variantText: {
     fontSize: 12,
-    color: '#6B7280',
+    color: theme.textSecondary,
   },
   priceContainer: {
     flexDirection: 'row',
@@ -388,12 +390,12 @@ const styles = StyleSheet.create({
   itemPrice: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#2563EB',
+    color: theme.primary,
     marginRight: 8,
   },
   originalPrice: {
     fontSize: 14,
-    color: '#9CA3AF',
+    color: theme.textMuted,
     textDecorationLine: 'line-through',
   },
   itemActions: {
@@ -406,7 +408,7 @@ const styles = StyleSheet.create({
   quantityContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F9FAFB',
+    backgroundColor: theme.input,
     borderRadius: 8,
     paddingHorizontal: 4,
   },
@@ -416,7 +418,7 @@ const styles = StyleSheet.create({
   quantityText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#111827',
+    color: theme.text,
     minWidth: 30,
     textAlign: 'center',
   },
@@ -427,7 +429,7 @@ const styles = StyleSheet.create({
   promoTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#111827',
+    color: theme.text,
     marginBottom: 12,
   },
   promoContainer: {
@@ -438,9 +440,9 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F9FAFB',
+    backgroundColor: theme.input,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: theme.border,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 12,
@@ -449,17 +451,17 @@ const styles = StyleSheet.create({
     flex: 1,
     marginLeft: 12,
     fontSize: 16,
-    color: '#9CA3AF',
+    color: theme.textMuted,
   },
   applyButton: {
-    backgroundColor: '#2563EB',
+    backgroundColor: theme.primary,
     paddingHorizontal: 20,
     paddingVertical: 12,
     borderRadius: 12,
     justifyContent: 'center',
   },
   appliedButton: {
-    backgroundColor: '#10B981',
+    backgroundColor: theme.success,
   },
   applyButtonText: {
     color: '#ffffff',
@@ -476,7 +478,7 @@ const styles = StyleSheet.create({
   },
   promoSuccessText: {
     fontSize: 14,
-    color: '#10B981',
+    color: theme.success,
     marginLeft: 6,
     fontWeight: '500',
   },
@@ -487,7 +489,7 @@ const styles = StyleSheet.create({
   summaryTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#111827',
+    color: theme.text,
     marginBottom: 16,
   },
   summaryRow: {
@@ -498,56 +500,56 @@ const styles = StyleSheet.create({
   },
   summaryLabel: {
     fontSize: 16,
-    color: '#6B7280',
+    color: theme.textSecondary,
   },
   summaryValue: {
     fontSize: 16,
-    color: '#111827',
+    color: theme.text,
     fontWeight: '500',
   },
   savingsLabel: {
     fontSize: 16,
-    color: '#10B981',
+    color: theme.success,
   },
   savingsValue: {
     fontSize: 16,
-    color: '#10B981',
+    color: theme.success,
     fontWeight: '600',
   },
   promoLabel: {
     fontSize: 16,
-    color: '#8B5CF6',
+    color: theme.accent,
   },
   promoValue: {
     fontSize: 16,
-    color: '#8B5CF6',
+    color: theme.accent,
     fontWeight: '600',
   },
   freeShipping: {
-    color: '#10B981',
+    color: theme.success,
     fontWeight: '600',
   },
   summaryDivider: {
     height: 1,
-    backgroundColor: '#E5E7EB',
+    backgroundColor: theme.border,
     marginVertical: 16,
   },
   totalLabel: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#111827',
+    color: theme.text,
   },
   totalValue: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#2563EB',
+    color: theme.primary,
   },
   shippingBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#EFF6FF',
+    backgroundColor: theme.isDarkMode ? theme.surfaceSecondary : '#EFF6FF',
     borderLeftWidth: 4,
-    borderLeftColor: '#2563EB',
+    borderLeftColor: theme.primary,
     paddingHorizontal: 16,
     paddingVertical: 12,
     marginHorizontal: 24,
@@ -556,7 +558,7 @@ const styles = StyleSheet.create({
   },
   shippingBannerText: {
     fontSize: 14,
-    color: '#2563EB',
+    color: theme.primary,
     marginLeft: 8,
     fontWeight: '500',
   },
@@ -568,10 +570,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 24,
     paddingVertical: 16,
-    backgroundColor: '#ffffff',
+    backgroundColor: theme.surface,
     borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
-    shadowColor: '#000',
+    borderTopColor: theme.border,
+    shadowColor: theme.shadow,
     shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
@@ -583,16 +585,16 @@ const styles = StyleSheet.create({
   checkoutTotal: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#111827',
+    color: theme.text,
   },
   checkoutItems: {
     fontSize: 12,
-    color: '#6B7280',
+    color: theme.textSecondary,
   },
   checkoutButton: {
     flex: 1,
     flexDirection: 'row',
-    backgroundColor: '#2563EB',
+    backgroundColor: theme.primary,
     paddingVertical: 16,
     borderRadius: 16,
     alignItems: 'center',
@@ -613,18 +615,18 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#111827',
+    color: theme.text,
     marginTop: 24,
     marginBottom: 8,
   },
   emptySubtitle: {
     fontSize: 16,
-    color: '#6B7280',
+    color: theme.textSecondary,
     textAlign: 'center',
     marginBottom: 32,
   },
   shopButton: {
-    backgroundColor: '#2563EB',
+    backgroundColor: theme.primary,
     paddingHorizontal: 32,
     paddingVertical: 16,
     borderRadius: 16,
