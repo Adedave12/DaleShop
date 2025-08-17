@@ -3,8 +3,6 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { ThemeProvider } from "./../contexts/ThemeContext";
 
-// import '../global.css'; // Temporarily disabled
-
 // Prevent the splash screen from auto-hiding
 SplashScreen.preventAutoHideAsync();
 
