@@ -51,7 +51,6 @@ export default function LoginScreen() {
       setIsLoading(false);
     }
   };
-
   const handleAppleSignIn = async () => {
     try {
       setIsLoading(true);
