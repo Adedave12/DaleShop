@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -11,65 +11,31 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from './../../contexts/ThemeContext';
+import { useCart } from './../../contexts/CartContext'; // Import your cart context
 import { TextInput } from 'react-native';
 
-// Mock products data (should match your shop data)
-const products = [
-  {
-    id: 1,
-    name: 'Wireless Bluetooth Headphones',
-    price: 299,
-    originalPrice: 399,
-    image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?ixlib=rb-4.0.3&auto=format&fit=crop&w=320&q=80',
-    category: 'Electronics',
-    stock: 15,
-  },
-  {
-    id: 2,
-    name: 'Smart Fitness Watch',
-    price: 199,
-    originalPrice: 249,
-    image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?ixlib=rb-4.0.3&auto=format&fit=crop&w=320&q=80',
-    category: 'Electronics',
-    stock: 8,
-  },
-  // Add other products as needed...
-];
-
-export default function CartScreen() {
+export default function Cart() {
   const { theme } = useTheme();
-  
-  const [cartItems, setCartItems] = useState(new Map([
-    [1, 2], // product id 1, quantity 2
-    [2, 1], // product id 2, quantity 1
-  ])); // Mock cart data
-  
+  const {
+    cartItems,
+    getCartItemsWithDetails,
+    updateQuantity,
+    removeFromCart,
+    clearCart,
+    getCartItemsCount,
+  } = useCart();
+
   const [promoCode, setPromoCode] = useState('');
   const [appliedPromo, setAppliedPromo] = useState(null);
 
-  // Mock promo codes
+  // Mock promo codes (you can move this to your context later)
   const promoCodes = {
     'SAVE10': { discount: 10, type: 'percentage' },
     'FLAT20': { discount: 20, type: 'fixed' },
     'WELCOME15': { discount: 15, type: 'percentage' },
   };
 
-  // Get cart items with product details
-  const getCartItemsWithDetails = () => {
-    const items = [];
-    cartItems.forEach((quantity, productId) => {
-      const product = products.find(p => p.id === productId);
-      if (product) {
-        items.push({
-          ...product,
-          quantity,
-          total: product.price * quantity,
-        });
-      }
-    });
-    return items;
-  };
-
+  // Get cart items with product details from context
   const cartItemsWithDetails = getCartItemsWithDetails();
 
   // Calculate totals
@@ -86,25 +52,16 @@ export default function CartScreen() {
   
   const total = subtotal + shipping + tax - discount;
 
-  const updateQuantity = (productId, newQuantity) => {
-    const newCart = new Map(cartItems);
-    
+  const handleUpdateQuantity = (productId, newQuantity) => {
     if (newQuantity <= 0) {
-      newCart.delete(productId);
+      handleRemoveItem(productId);
     } else {
-      const product = products.find(p => p.id === productId);
-      if (product && newQuantity <= product.stock) {
-        newCart.set(productId, newQuantity);
-      } else {
-        Alert.alert('Stock Limit', `Only ${product?.stock} items available`);
-        return;
-      }
+      const success = updateQuantity(productId, newQuantity);
+      // The context already handles stock validation and alerts
     }
-    
-    setCartItems(newCart);
   };
 
-  const removeItem = (productId) => {
+  const handleRemoveItem = (productId) => {
     Alert.alert(
       'Remove Item',
       'Are you sure you want to remove this item from your cart?',
@@ -114,9 +71,7 @@ export default function CartScreen() {
           text: 'Remove',
           style: 'destructive',
           onPress: () => {
-            const newCart = new Map(cartItems);
-            newCart.delete(productId);
-            setCartItems(newCart);
+            removeFromCart(productId);
           }
         }
       ]
@@ -138,7 +93,7 @@ export default function CartScreen() {
     setAppliedPromo(null);
   };
 
-  const clearCart = () => {
+  const handleClearCart = () => {
     Alert.alert(
       'Clear Cart',
       'Are you sure you want to remove all items from your cart?',
@@ -147,7 +102,7 @@ export default function CartScreen() {
         {
           text: 'Clear All',
           style: 'destructive',
-          onPress: () => setCartItems(new Map())
+          onPress: () => clearCart()
         }
       ]
     );
@@ -202,7 +157,7 @@ export default function CartScreen() {
           >
             {item.name}
           </Text>
-          <Pressable onPress={() => removeItem(item.id)}>
+          <Pressable onPress={() => handleRemoveItem(item.id)}>
             <Ionicons name="trash-outline" size={20} color={theme.error} />
           </Pressable>
         </View>
@@ -239,7 +194,7 @@ export default function CartScreen() {
                 padding: 8,
                 borderRadius: 8,
               }}
-              onPress={() => updateQuantity(item.id, item.quantity - 1)}
+              onPress={() => handleUpdateQuantity(item.id, item.quantity - 1)}
             >
               <Ionicons name="remove" size={16} color={theme.text} />
             </Pressable>
@@ -258,7 +213,7 @@ export default function CartScreen() {
                 padding: 8,
                 borderRadius: 8,
               }}
-              onPress={() => updateQuantity(item.id, item.quantity + 1)}
+              onPress={() => handleUpdateQuantity(item.id, item.quantity + 1)}
             >
               <Ionicons name="add" size={16} color={theme.text} />
             </Pressable>
@@ -383,10 +338,10 @@ export default function CartScreen() {
           fontWeight: 'bold',
           color: theme.text,
         }}>
-          Cart ({cartItems.size})
+          Cart ({getCartItemsCount()})
         </Text>
         
-        <Pressable onPress={clearCart}>
+        <Pressable onPress={handleClearCart}>
           <Text style={{
             fontSize: 16,
             color: theme.error,
@@ -575,7 +530,7 @@ export default function CartScreen() {
             </Text>
           </View>
           
-          {shipping > 0 && (
+          {shipping > 0 && subtotal < 100 && (
             <Text style={{
               fontSize: 12,
               color: theme.textMuted,
