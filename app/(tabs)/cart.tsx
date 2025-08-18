@@ -1,29 +1,28 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
   ScrollView,
-  StyleSheet,
   Image,
   Pressable,
   Alert,
+  FlatList,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
 import { useTheme } from './../../contexts/ThemeContext';
+import { TextInput } from 'react-native';
 
-// Mock cart data
-const initialCartItems = [
+// Mock products data (should match your shop data)
+const products = [
   {
     id: 1,
     name: 'Wireless Bluetooth Headphones',
     price: 299,
     originalPrice: 399,
     image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?ixlib=rb-4.0.3&auto=format&fit=crop&w=320&q=80',
-    quantity: 2,
-    color: 'Black',
-    size: 'Standard',
+    category: 'Electronics',
+    stock: 15,
   },
   {
     id: 2,
@@ -31,41 +30,81 @@ const initialCartItems = [
     price: 199,
     originalPrice: 249,
     image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?ixlib=rb-4.0.3&auto=format&fit=crop&w=320&q=80',
-    quantity: 1,
-    color: 'Space Gray',
-    size: '42mm',
+    category: 'Electronics',
+    stock: 8,
   },
-  {
-    id: 3,
-    name: 'Premium Running Shoes',
-    price: 89,
-    originalPrice: 120,
-    image: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?ixlib=rb-4.0.3&auto=format&fit=crop&w=320&q=80',
-    quantity: 1,
-    color: 'White/Blue',
-    size: '10.5',
-  },
+  // Add other products as needed...
 ];
 
 export default function CartScreen() {
-  const { theme, isDarkMode } = useTheme();
-  const [cartItems, setCartItems] = useState(initialCartItems);
+  const { theme } = useTheme();
+  
+  const [cartItems, setCartItems] = useState(new Map([
+    [1, 2], // product id 1, quantity 2
+    [2, 1], // product id 2, quantity 1
+  ])); // Mock cart data
+  
   const [promoCode, setPromoCode] = useState('');
-  const [isPromoApplied, setIsPromoApplied] = useState(false);
+  const [appliedPromo, setAppliedPromo] = useState(null);
 
-  const updateQuantity = (id, increment) => {
-    setCartItems(items =>
-      items.map(item => {
-        if (item.id === id) {
-          const newQuantity = Math.max(1, item.quantity + increment);
-          return { ...item, quantity: newQuantity };
-        }
-        return item;
-      })
-    );
+  // Mock promo codes
+  const promoCodes = {
+    'SAVE10': { discount: 10, type: 'percentage' },
+    'FLAT20': { discount: 20, type: 'fixed' },
+    'WELCOME15': { discount: 15, type: 'percentage' },
   };
 
-  const removeItem = (id) => {
+  // Get cart items with product details
+  const getCartItemsWithDetails = () => {
+    const items = [];
+    cartItems.forEach((quantity, productId) => {
+      const product = products.find(p => p.id === productId);
+      if (product) {
+        items.push({
+          ...product,
+          quantity,
+          total: product.price * quantity,
+        });
+      }
+    });
+    return items;
+  };
+
+  const cartItemsWithDetails = getCartItemsWithDetails();
+
+  // Calculate totals
+  const subtotal = cartItemsWithDetails.reduce((sum, item) => sum + item.total, 0);
+  const shipping = subtotal > 100 ? 0 : 10; // Free shipping over $100
+  const tax = subtotal * 0.08; // 8% tax
+  
+  let discount = 0;
+  if (appliedPromo) {
+    discount = appliedPromo.type === 'percentage' 
+      ? (subtotal * appliedPromo.discount) / 100
+      : appliedPromo.discount;
+  }
+  
+  const total = subtotal + shipping + tax - discount;
+
+  const updateQuantity = (productId, newQuantity) => {
+    const newCart = new Map(cartItems);
+    
+    if (newQuantity <= 0) {
+      newCart.delete(productId);
+    } else {
+      const product = products.find(p => p.id === productId);
+      if (product && newQuantity <= product.stock) {
+        newCart.set(productId, newQuantity);
+      } else {
+        Alert.alert('Stock Limit', `Only ${product?.stock} items available`);
+        return;
+      }
+    }
+    
+    setCartItems(newCart);
+  };
+
+  const removeItem = (productId) => {
     Alert.alert(
       'Remove Item',
       'Are you sure you want to remove this item from your cart?',
@@ -74,566 +113,498 @@ export default function CartScreen() {
         {
           text: 'Remove',
           style: 'destructive',
-          onPress: () => setCartItems(items => items.filter(item => item.id !== id))
-        },
+          onPress: () => {
+            const newCart = new Map(cartItems);
+            newCart.delete(productId);
+            setCartItems(newCart);
+          }
+        }
       ]
     );
   };
 
   const applyPromoCode = () => {
-    if (promoCode.toLowerCase() === 'save10') {
-      setIsPromoApplied(true);
-      Alert.alert('Success!', 'Promo code applied successfully!');
+    const promo = promoCodes[promoCode.toUpperCase()];
+    if (promo) {
+      setAppliedPromo(promo);
+      Alert.alert('Success', `Promo code applied! You saved ${promo.type === 'percentage' ? promo.discount + '%' : '$' + promo.discount}`);
     } else {
-      Alert.alert('Invalid Code', 'Please enter a valid promo code.');
+      Alert.alert('Invalid Code', 'Please enter a valid promo code');
     }
+    setPromoCode('');
   };
 
-  // Calculate totals
-  const subtotal = cartItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-  const savings = cartItems.reduce((sum, item) => sum + ((item.originalPrice - item.price) * item.quantity), 0);
-  const promoDiscount = isPromoApplied ? subtotal * 0.1 : 0;
-  const shipping = subtotal > 100 ? 0 : 9.99;
-  const tax = (subtotal - promoDiscount) * 0.08;
-  const total = subtotal - promoDiscount + shipping + tax;
+  const removePromoCode = () => {
+    setAppliedPromo(null);
+  };
 
-  const styles = createStyles(theme);
+  const clearCart = () => {
+    Alert.alert(
+      'Clear Cart',
+      'Are you sure you want to remove all items from your cart?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Clear All',
+          style: 'destructive',
+          onPress: () => setCartItems(new Map())
+        }
+      ]
+    );
+  };
 
-  const renderCartItem = (item) => (
-    <View key={item.id} style={styles.cartItem}>
-      <Image source={{ uri: item.image }} style={styles.itemImage} />
+  const proceedToCheckout = () => {
+    if (cartItems.size === 0) {
+      Alert.alert('Empty Cart', 'Please add items to your cart before checking out');
+      return;
+    }
+    Alert.alert('Checkout', 'Proceeding to checkout...');
+  };
+
+  const renderCartItem = ({ item }) => (
+    <View style={{
+      flexDirection: 'row',
+      padding: 16,
+      marginBottom: 12,
+      borderRadius: 16,
+      backgroundColor: theme.card,
+      shadowColor: theme.shadow,
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.1,
+      shadowRadius: 8,
+      elevation: 4,
+    }}>
+      <Image 
+        source={{ uri: item.image }} 
+        style={{
+          width: 80,
+          height: 80,
+          borderRadius: 12,
+        }}
+      />
       
-      <View style={styles.itemDetails}>
-        <Text style={styles.itemName} numberOfLines={2}>
-          {item.name}
+      <View style={{ flex: 1, marginLeft: 16 }}>
+        <View style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          marginBottom: 8,
+        }}>
+          <Text 
+            style={{
+              flex: 1,
+              fontSize: 16,
+              fontWeight: '600',
+              color: theme.text,
+              marginRight: 12,
+            }}
+            numberOfLines={2}
+          >
+            {item.name}
+          </Text>
+          <Pressable onPress={() => removeItem(item.id)}>
+            <Ionicons name="trash-outline" size={20} color={theme.error} />
+          </Pressable>
+        </View>
+        
+        <Text style={{
+          fontSize: 14,
+          color: theme.textSecondary,
+          marginBottom: 8,
+        }}>
+          {item.category}
         </Text>
         
-        <View style={styles.itemVariants}>
-          <Text style={styles.variantText}>Color: {item.color}</Text>
-          <Text style={styles.variantText}>Size: {item.size}</Text>
+        <View style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+        }}>
+          <Text style={{
+            fontSize: 18,
+            fontWeight: 'bold',
+            color: theme.primary,
+          }}>
+            ${item.price}
+          </Text>
+          
+          <View style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: theme.surfaceSecondary,
+            borderRadius: 8,
+          }}>
+            <Pressable
+              style={{
+                padding: 8,
+                borderRadius: 8,
+              }}
+              onPress={() => updateQuantity(item.id, item.quantity - 1)}
+            >
+              <Ionicons name="remove" size={16} color={theme.text} />
+            </Pressable>
+            
+            <Text style={{
+              paddingHorizontal: 16,
+              fontSize: 16,
+              fontWeight: '600',
+              color: theme.text,
+            }}>
+              {item.quantity}
+            </Text>
+            
+            <Pressable
+              style={{
+                padding: 8,
+                borderRadius: 8,
+              }}
+              onPress={() => updateQuantity(item.id, item.quantity + 1)}
+            >
+              <Ionicons name="add" size={16} color={theme.text} />
+            </Pressable>
+          </View>
         </View>
         
-        <View style={styles.priceContainer}>
-          <Text style={styles.itemPrice}>${item.price}</Text>
-          {item.originalPrice > item.price && (
-            <Text style={styles.originalPrice}>${item.originalPrice}</Text>
-          )}
-        </View>
-      </View>
-      
-      <View style={styles.itemActions}>
-        <Pressable
-          style={styles.removeButton}
-          onPress={() => removeItem(item.id)}
-        >
-          <Ionicons name="trash-outline" size={18} color={theme.error} />
-        </Pressable>
-        
-        <View style={styles.quantityContainer}>
-          <Pressable
-            style={styles.quantityButton}
-            onPress={() => updateQuantity(item.id, -1)}
-          >
-            <Ionicons name="remove" size={16} color={theme.textSecondary} />
-          </Pressable>
-          
-          <Text style={styles.quantityText}>{item.quantity}</Text>
-          
-          <Pressable
-            style={styles.quantityButton}
-            onPress={() => updateQuantity(item.id, 1)}
-          >
-            <Ionicons name="add" size={16} color={theme.textSecondary} />
-          </Pressable>
-        </View>
+        <Text style={{
+          fontSize: 14,
+          fontWeight: '600',
+          color: theme.textSecondary,
+          textAlign: 'right',
+          marginTop: 8,
+        }}>
+          Total: ${item.total.toFixed(2)}
+        </Text>
       </View>
     </View>
   );
 
-  if (cartItems.length === 0) {
+  const renderEmptyCart = () => (
+    <View style={{
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingVertical: 60,
+    }}>
+      <Ionicons 
+        name="bag-outline" 
+        size={80} 
+        color={theme.textMuted} 
+        style={{ marginBottom: 20 }}
+      />
+      <Text style={{
+        fontSize: 24,
+        fontWeight: 'bold',
+        color: theme.text,
+        marginBottom: 8,
+      }}>
+        Your cart is empty
+      </Text>
+      <Text style={{
+        fontSize: 16,
+        color: theme.textSecondary,
+        textAlign: 'center',
+        marginBottom: 24,
+      }}>
+        Looks like you haven't added any items to your cart yet
+      </Text>
+      <Pressable
+        style={{
+          backgroundColor: theme.primary,
+          paddingHorizontal: 24,
+          paddingVertical: 12,
+          borderRadius: 12,
+        }}
+        onPress={() => {
+          // Navigate to shop tab
+          Alert.alert('Navigation', 'Navigate to Shop tab');
+        }}
+      >
+        <Text style={{
+          color: '#ffffff',
+          fontSize: 16,
+          fontWeight: '600',
+        }}>
+          Start Shopping
+        </Text>
+      </Pressable>
+    </View>
+  );
+
+  if (cartItems.size === 0) {
     return (
-      <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <View style={{ flex: 1, backgroundColor: theme.background }}>
         <StatusBar style={theme.statusBarStyle} />
         
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Shopping Cart</Text>
+        {/* Header */}
+        <View style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          paddingHorizontal: 24,
+          paddingTop: 60,
+          paddingBottom: 16,
+          backgroundColor: theme.surface,
+        }}>
+          <Text style={{
+            fontSize: 28,
+            fontWeight: 'bold',
+            color: theme.text,
+          }}>
+            Cart
+          </Text>
         </View>
         
-        <View style={styles.emptyCart}>
-          <Ionicons name="bag-outline" size={80} color={theme.disabled} />
-          <Text style={styles.emptyTitle}>Your cart is empty</Text>
-          <Text style={styles.emptySubtitle}>
-            Add some products to get started
-          </Text>
-          <Pressable
-            style={styles.shopButton}
-            onPress={() => router.push('/shop')}
-          >
-            <Text style={styles.shopButtonText}>Start Shopping</Text>
-          </Pressable>
-        </View>
+        {renderEmptyCart()}
       </View>
     );
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <View style={{ flex: 1, backgroundColor: theme.background }}>
       <StatusBar style={theme.statusBarStyle} />
       
       {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Shopping Cart</Text>
-        <Text style={styles.itemCount}>
-          {cartItems.reduce((sum, item) => sum + item.quantity, 0)} items
+      <View style={{
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingHorizontal: 24,
+        paddingTop: 60,
+        paddingBottom: 16,
+        backgroundColor: theme.surface,
+        shadowColor: theme.shadow,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 8,
+        elevation: 4,
+      }}>
+        <Text style={{
+          fontSize: 28,
+          fontWeight: 'bold',
+          color: theme.text,
+        }}>
+          Cart ({cartItems.size})
         </Text>
+        
+        <Pressable onPress={clearCart}>
+          <Text style={{
+            fontSize: 16,
+            color: theme.error,
+            fontWeight: '600',
+          }}>
+            Clear All
+          </Text>
+        </Pressable>
       </View>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
         {/* Cart Items */}
-        <View style={styles.cartItems}>
-          {cartItems.map(renderCartItem)}
+        <View style={{ paddingHorizontal: 24, paddingTop: 16 }}>
+          <FlatList
+            data={cartItemsWithDetails}
+            renderItem={renderCartItem}
+            keyExtractor={(item) => item.id.toString()}
+            scrollEnabled={false}
+          />
         </View>
 
-        {/* Promo Code */}
-        <View style={styles.promoSection}>
-          <Text style={styles.promoTitle}>Promo Code</Text>
-          <View style={styles.promoContainer}>
-            <View style={styles.promoInputContainer}>
-              <Ionicons name="pricetag-outline" size={20} color={theme.textMuted} />
-              <Text
-                style={styles.promoInput}
-                onPress={() => {
-                  // In a real app, you'd have a proper TextInput here
-                  Alert.prompt(
-                    'Enter Promo Code',
-                    'Try "SAVE10" for 10% off',
-                    (text) => {
-                      if (text) {
-                        setPromoCode(text);
-                        if (text.toLowerCase() === 'save10') {
-                          setIsPromoApplied(true);
-                        }
-                      }
-                    }
-                  );
-                }}
-              >
-                {promoCode || 'Enter promo code'}
+        {/* Promo Code Section */}
+        <View style={{
+          margin: 24,
+          padding: 16,
+          borderRadius: 16,
+          backgroundColor: theme.card,
+        }}>
+          <Text style={{
+            fontSize: 18,
+            fontWeight: '600',
+            color: theme.text,
+            marginBottom: 12,
+          }}>
+            Promo Code
+          </Text>
+          
+          {appliedPromo ? (
+            <View style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: 12,
+              backgroundColor: theme.success + '20',
+              borderRadius: 8,
+            }}>
+              <Text style={{
+                color: theme.success,
+                fontWeight: '600',
+              }}>
+                Code Applied: {appliedPromo.type === 'percentage' ? appliedPromo.discount + '% off' : '$' + appliedPromo.discount + ' off'}
               </Text>
+              <Pressable onPress={removePromoCode}>
+                <Ionicons name="close" size={20} color={theme.success} />
+              </Pressable>
             </View>
-            <Pressable
-              style={[styles.applyButton, isPromoApplied && styles.appliedButton]}
-              onPress={applyPromoCode}
-              disabled={isPromoApplied}
-            >
-              <Text style={[styles.applyButtonText, isPromoApplied && styles.appliedButtonText]}>
-                {isPromoApplied ? 'Applied' : 'Apply'}
-              </Text>
-            </Pressable>
-          </View>
-          {isPromoApplied && (
-            <View style={styles.promoSuccess}>
-              <Ionicons name="checkmark-circle" size={16} color={theme.success} />
-              <Text style={styles.promoSuccessText}>10% discount applied!</Text>
+          ) : (
+            <View style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+            }}>
+              <View style={{
+                flex: 1,
+                flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: theme.input,
+                borderRadius: 8,
+                paddingHorizontal: 12,
+                marginRight: 12,
+              }}>
+                <Ionicons name="pricetag-outline" size={20} color={theme.textMuted} />
+                <TextInput
+                  style={{
+                    flex: 1,
+                    marginLeft: 8,
+                    paddingVertical: 12,
+                    fontSize: 16,
+                    color: theme.text,
+                  }}
+                  placeholder="Enter promo code"
+                  value={promoCode}
+                  onChangeText={setPromoCode}
+                  placeholderTextColor={theme.textMuted}
+                />
+              </View>
+              <Pressable
+                style={{
+                  backgroundColor: theme.primary,
+                  paddingHorizontal: 16,
+                  paddingVertical: 12,
+                  borderRadius: 8,
+                }}
+                onPress={applyPromoCode}
+              >
+                <Text style={{
+                  color: '#ffffff',
+                  fontWeight: '600',
+                }}>
+                  Apply
+                </Text>
+              </Pressable>
             </View>
           )}
         </View>
 
         {/* Order Summary */}
-        <View style={styles.summarySection}>
-          <Text style={styles.summaryTitle}>Order Summary</Text>
-          
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Subtotal</Text>
-            <Text style={styles.summaryValue}>${subtotal.toFixed(2)}</Text>
-          </View>
-          
-          {savings > 0 && (
-            <View style={styles.summaryRow}>
-              <Text style={styles.savingsLabel}>You save</Text>
-              <Text style={styles.savingsValue}>-${savings.toFixed(2)}</Text>
-            </View>
-          )}
-          
-          {isPromoApplied && (
-            <View style={styles.summaryRow}>
-              <Text style={styles.promoLabel}>Promo discount (10%)</Text>
-              <Text style={styles.promoValue}>-${promoDiscount.toFixed(2)}</Text>
-            </View>
-          )}
-          
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Shipping</Text>
-            <Text style={[styles.summaryValue, shipping === 0 && styles.freeShipping]}>
-              {shipping === 0 ? 'FREE' : `$${shipping.toFixed(2)}`}
-            </Text>
-          </View>
-          
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Tax</Text>
-            <Text style={styles.summaryValue}>${tax.toFixed(2)}</Text>
-          </View>
-          
-          <View style={styles.summaryDivider} />
-          
-          <View style={styles.summaryRow}>
-            <Text style={styles.totalLabel}>Total</Text>
-            <Text style={styles.totalValue}>${total.toFixed(2)}</Text>
-          </View>
-        </View>
-
-        {/* Free Shipping Banner */}
-        {subtotal < 100 && (
-          <View style={styles.shippingBanner}>
-            <Ionicons name="information-circle" size={20} color={theme.primary} />
-            <Text style={styles.shippingBannerText}>
-              Add ${(100 - subtotal).toFixed(2)} more for FREE shipping!
-            </Text>
-          </View>
-        )}
-
-        {/* Bottom Spacing */}
-        <View style={styles.bottomSpacing} />
-      </ScrollView>
-
-      {/* Checkout Button */}
-      <View style={styles.checkoutContainer}>
-        <View style={styles.checkoutSummary}>
-          <Text style={styles.checkoutTotal}>${total.toFixed(2)}</Text>
-          <Text style={styles.checkoutItems}>
-            {cartItems.reduce((sum, item) => sum + item.quantity, 0)} items
+        <View style={{
+          margin: 24,
+          padding: 16,
+          borderRadius: 16,
+          backgroundColor: theme.card,
+        }}>
+          <Text style={{
+            fontSize: 18,
+            fontWeight: '600',
+            color: theme.text,
+            marginBottom: 16,
+          }}>
+            Order Summary
           </Text>
+          
+          <View style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            marginBottom: 8,
+          }}>
+            <Text style={{ color: theme.textSecondary }}>Subtotal</Text>
+            <Text style={{ color: theme.text, fontWeight: '600' }}>${subtotal.toFixed(2)}</Text>
+          </View>
+          
+          <View style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            marginBottom: 8,
+          }}>
+            <Text style={{ color: theme.textSecondary }}>Shipping</Text>
+            <Text style={{ color: theme.text, fontWeight: '600' }}>
+              {shipping === 0 ? 'Free' : `$${shipping.toFixed(2)}`}
+            </Text>
+          </View>
+          
+          <View style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            marginBottom: 8,
+          }}>
+            <Text style={{ color: theme.textSecondary }}>Tax</Text>
+            <Text style={{ color: theme.text, fontWeight: '600' }}>${tax.toFixed(2)}</Text>
+          </View>
+          
+          {discount > 0 && (
+            <View style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              marginBottom: 8,
+            }}>
+              <Text style={{ color: theme.success }}>Discount</Text>
+              <Text style={{ color: theme.success, fontWeight: '600' }}>-${discount.toFixed(2)}</Text>
+            </View>
+          )}
+          
+          <View style={{
+            height: 1,
+            backgroundColor: theme.border,
+            marginVertical: 12,
+          }} />
+          
+          <View style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            marginBottom: 16,
+          }}>
+            <Text style={{
+              fontSize: 18,
+              fontWeight: 'bold',
+              color: theme.text,
+            }}>
+              Total
+            </Text>
+            <Text style={{
+              fontSize: 18,
+              fontWeight: 'bold',
+              color: theme.primary,
+            }}>
+              ${total.toFixed(2)}
+            </Text>
+          </View>
+          
+          {shipping > 0 && (
+            <Text style={{
+              fontSize: 12,
+              color: theme.textMuted,
+              textAlign: 'center',
+              marginBottom: 16,
+            }}>
+              Add ${(100 - subtotal).toFixed(2)} more for free shipping
+            </Text>
+          )}
+          
+          <Pressable
+            style={{
+              backgroundColor: theme.primary,
+              paddingVertical: 16,
+              borderRadius: 12,
+              alignItems: 'center',
+            }}
+            onPress={proceedToCheckout}
+          >
+            <Text style={{
+              color: '#ffffff',
+              fontSize: 18,
+              fontWeight: 'bold',
+            }}>
+              Proceed to Checkout
+            </Text>
+          </Pressable>
         </View>
-<Pressable
-  style={styles.checkoutButton}
-onPress={() => router.push('./../components/Checkout')}
->
-  <Text style={styles.checkoutButtonText}>Proceed to Checkout</Text>
-  <Ionicons name="arrow-forward" size={20} color="#ffffff" />
-</Pressable>
-      </View>
+      </ScrollView>
     </View>
   );
 }
-
-const createStyles = (theme) => StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 60,
-    paddingBottom: 16,
-    backgroundColor: theme.surface,
-  },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: theme.text,
-  },
-  itemCount: {
-    fontSize: 16,
-    color: theme.textSecondary,
-  },
-  content: {
-    flex: 1,
-  },
-  cartItems: {
-    paddingHorizontal: 24,
-  },
-  cartItem: {
-    flexDirection: 'row',
-    backgroundColor: theme.card,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
-    shadowColor: theme.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  itemImage: {
-    width: 80,
-    height: 80,
-    borderRadius: 12,
-    resizeMode: 'cover',
-    backgroundColor: theme.surfaceSecondary,
-  },
-  itemDetails: {
-    flex: 1,
-    marginLeft: 16,
-  },
-  itemName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: theme.text,
-    marginBottom: 6,
-    lineHeight: 20,
-  },
-  itemVariants: {
-    flexDirection: 'row',
-    marginBottom: 8,
-    gap: 12,
-  },
-  variantText: {
-    fontSize: 12,
-    color: theme.textSecondary,
-  },
-  priceContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  itemPrice: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: theme.primary,
-    marginRight: 8,
-  },
-  originalPrice: {
-    fontSize: 14,
-    color: theme.textMuted,
-    textDecorationLine: 'line-through',
-  },
-  itemActions: {
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-  },
-  removeButton: {
-    padding: 4,
-  },
-  quantityContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.input,
-    borderRadius: 8,
-    paddingHorizontal: 4,
-  },
-  quantityButton: {
-    padding: 8,
-  },
-  quantityText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: theme.text,
-    minWidth: 30,
-    textAlign: 'center',
-  },
-  promoSection: {
-    paddingHorizontal: 24,
-    marginBottom: 24,
-  },
-  promoTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: theme.text,
-    marginBottom: 12,
-  },
-  promoContainer: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  promoInputContainer: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.input,
-    borderWidth: 1,
-    borderColor: theme.border,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  promoInput: {
-    flex: 1,
-    marginLeft: 12,
-    fontSize: 16,
-    color: theme.textMuted,
-  },
-  applyButton: {
-    backgroundColor: theme.primary,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 12,
-    justifyContent: 'center',
-  },
-  appliedButton: {
-    backgroundColor: theme.success,
-  },
-  applyButtonText: {
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  appliedButtonText: {
-    color: '#ffffff',
-  },
-  promoSuccess: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  promoSuccessText: {
-    fontSize: 14,
-    color: theme.success,
-    marginLeft: 6,
-    fontWeight: '500',
-  },
-  summarySection: {
-    paddingHorizontal: 24,
-    marginBottom: 24,
-  },
-  summaryTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: theme.text,
-    marginBottom: 16,
-  },
-  summaryRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  summaryLabel: {
-    fontSize: 16,
-    color: theme.textSecondary,
-  },
-  summaryValue: {
-    fontSize: 16,
-    color: theme.text,
-    fontWeight: '500',
-  },
-  savingsLabel: {
-    fontSize: 16,
-    color: theme.success,
-  },
-  savingsValue: {
-    fontSize: 16,
-    color: theme.success,
-    fontWeight: '600',
-  },
-  promoLabel: {
-    fontSize: 16,
-    color: theme.accent,
-  },
-  promoValue: {
-    fontSize: 16,
-    color: theme.accent,
-    fontWeight: '600',
-  },
-  freeShipping: {
-    color: theme.success,
-    fontWeight: '600',
-  },
-  summaryDivider: {
-    height: 1,
-    backgroundColor: theme.border,
-    marginVertical: 16,
-  },
-  totalLabel: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: theme.text,
-  },
-  totalValue: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: theme.primary,
-  },
-  shippingBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.isDarkMode ? theme.surfaceSecondary : '#EFF6FF',
-    borderLeftWidth: 4,
-    borderLeftColor: theme.primary,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    marginHorizontal: 24,
-    borderRadius: 8,
-    marginBottom: 24,
-  },
-  shippingBannerText: {
-    fontSize: 14,
-    color: theme.primary,
-    marginLeft: 8,
-    fontWeight: '500',
-  },
-  bottomSpacing: {
-    height: 100,
-  },
-  checkoutContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 16,
-    backgroundColor: theme.surface,
-    borderTopWidth: 1,
-    borderTopColor: theme.border,
-    shadowColor: theme.shadow,
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  checkoutSummary: {
-    marginRight: 16,
-  },
-  checkoutTotal: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: theme.text,
-  },
-  checkoutItems: {
-    fontSize: 12,
-    color: theme.textSecondary,
-  },
-  checkoutButton: {
-    flex: 1,
-    flexDirection: 'row',
-    backgroundColor: theme.primary,
-    paddingVertical: 16,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  checkoutButtonText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  emptyCart: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-  },
-  emptyTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: theme.text,
-    marginTop: 24,
-    marginBottom: 8,
-  },
-  emptySubtitle: {
-    fontSize: 16,
-    color: theme.textSecondary,
-    textAlign: 'center',
-    marginBottom: 32,
-  },
-  shopButton: {
-    backgroundColor: theme.primary,
-    paddingHorizontal: 32,
-    paddingVertical: 16,
-    borderRadius: 16,
-  },
-  shopButtonText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-});

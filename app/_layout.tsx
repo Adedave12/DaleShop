@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { ThemeProvider } from "./../contexts/ThemeContext";
+import { CartProvider } from "@/contexts/CartContext";
 
 // Prevent the splash screen from auto-hiding
 SplashScreen.preventAutoHideAsync();
@@ -18,15 +19,17 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider>
-      <Stack
-        screenOptions={{
-          headerShown: false,
-        }}
-      >
-        <Stack.Screen name="index" />
-        <Stack.Screen name="(auth)" options={{ presentation: "modal" }} />
-        <Stack.Screen name="(tabs)" />
-      </Stack>
+      <CartProvider>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+          }}
+        >
+          <Stack.Screen name="index" />
+          <Stack.Screen name="(auth)" options={{ presentation: "modal" }} />
+          <Stack.Screen name="(tabs)" />
+        </Stack>
+      </CartProvider>
     </ThemeProvider>
   );
 }
