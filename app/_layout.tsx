@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { ClerkProvider } from '@clerk/clerk-expo';
 import { ThemeProvider } from "./../contexts/ThemeContext";
 import { CartProvider } from "@/contexts/CartContext";
 
@@ -37,15 +38,17 @@ export default function RootLayout() {
   if (!isAppReady) return null; // Prevent flashing while loading
 
   return (
-    <ThemeProvider>
-      <CartProvider>
-        <Stack screenOptions={{ headerShown: false }} initialRouteName={initialRoute}>
-          <Stack.Screen name="splash" />
-          <Stack.Screen name="onboarding" />
-          <Stack.Screen name="(auth)" options={{ presentation: "modal" }} />
-          <Stack.Screen name="(tabs)" />
-        </Stack>
-      </CartProvider>
-    </ThemeProvider>
+    <ClerkProvider publishableKey={process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY!}>
+      <ThemeProvider>
+        <CartProvider>
+          <Stack screenOptions={{ headerShown: false }} initialRouteName={initialRoute}>
+            <Stack.Screen name="splash" />
+            <Stack.Screen name="onboarding" />
+            <Stack.Screen name="(auth)" options={{ presentation: "modal" }} />
+            <Stack.Screen name="(tabs)" />
+          </Stack>
+        </CartProvider>
+      </ThemeProvider>
+    </ClerkProvider>
   );
 }

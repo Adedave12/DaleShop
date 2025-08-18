@@ -1,4 +1,3 @@
-import React from "react";
 import { View, Text, Image, TouchableOpacity, Dimensions, StyleSheet } from "react-native";
 import Swiper from "react-native-swiper";
 import { useRouter } from "expo-router";

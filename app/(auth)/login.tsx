@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { useSignIn, useOAuth } from "@clerk/clerk-expo";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -10,7 +11,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from "react-native";
@@ -18,12 +18,11 @@ import {
 import FormInput from "../../components/ui/FormInput";
 import { LoginFormData, loginSchema } from "../../types/schema";
 
-// Mock users data for testing
-const mockUsers = [
-  { email: "admin@daleshop.com", password: "admin123", name: "Admin User" },
-];
-
 export default function LoginScreen() {
+  const { signIn, setActive, isLoaded } = useSignIn();
+  const { startOAuthFlow: startGoogleOAuth } = useOAuth({ strategy: "oauth_google" });
+  const { startOAuthFlow: startAppleOAuth } = useOAuth({ strategy: "oauth_apple" });
+  
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -37,49 +36,62 @@ export default function LoginScreen() {
     mode: "onChange",
   });
 
-  const handleSocialLogin = (provider: string) => {
-    Alert.alert(
-      "Social Login",
-      `${provider} login will be implemented with Clerk in production`,
-      [
-        { text: "Cancel" },
-        {
-          text: "Continue as Demo User",
-          onPress: () => {
-            Alert.alert("Success", "Logged in as demo user!", [
-              { text: "OK", onPress: () => router.replace("/(tabs)") },
-            ]);
-          },
-        },
-      ]
-    );
+  const handleGoogleSignIn = async () => {
+    try {
+      setIsLoading(true);
+      const { createdSessionId, setActive } = await startGoogleOAuth();
+      
+      if (createdSessionId) {
+        setActive!({ session: createdSessionId });
+        router.replace("/(tabs)");
+      }
+    } catch (err: any) {
+      Alert.alert("Error", err?.errors?.[0]?.message || "Google sign-in failed");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleAppleSignIn = async () => {
+    try {
+      setIsLoading(true);
+      const { createdSessionId, setActive } = await startAppleOAuth();
+      
+      if (createdSessionId) {
+        setActive!({ session: createdSessionId });
+        router.replace("/(tabs)");
+      }
+    } catch (err: any) {
+      Alert.alert("Error", err?.errors?.[0]?.message || "Apple sign-in failed");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const onSubmit = async (data: LoginFormData) => {
+    if (!isLoaded) return;
+
     setIsLoading(true);
 
     try {
-      // Simulate API call delay
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const completeSignIn = await signIn.create({
+        identifier: data.email,
+        password: data.password,
+      });
 
-      // Check against mock users
-      const user = mockUsers.find(
-        (u) => u.email === data.email && u.password === data.password
-      );
-
-      if (user) {
-        Alert.alert("Success", `Welcome back, ${user.name}!`, [
-          { text: "OK", onPress: () => router.replace("/(tabs)") },
-        ]);
+      if (completeSignIn.status === "complete") {
+        await setActive({ session: completeSignIn.createdSessionId });
         reset();
+        router.replace("/(tabs)");
       } else {
-        Alert.alert(
-          "Error",
-          "Invalid email or password. Try one of the demo accounts."
-        );
+        // Handle additional verification steps if needed
+        Alert.alert("Error", "Sign-in incomplete. Please try again.");
       }
-    } catch (error) {
-      Alert.alert("Error", "Something went wrong. Please try again.");
+    } catch (err: any) {
+      Alert.alert(
+        "Error",
+        err?.errors?.[0]?.message || "Invalid email or password"
+      );
     } finally {
       setIsLoading(false);
     }
@@ -88,38 +100,39 @@ export default function LoginScreen() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : "height"}
-      style={styles.container}
+      className="flex-1 bg-white"
     >
       <StatusBar style="dark" />
 
       <ScrollView
-        style={styles.scrollView}
+        className="flex-1"
         showsVerticalScrollIndicator={false}
       >
         {/* Header */}
-        <View style={styles.header}>
-          <Pressable style={styles.backButton} onPress={() => router.back()}>
+        <View className="pt-15 px-6 pb-8">
+          <Pressable 
+            className="w-10 h-10 rounded-full bg-gray-100 items-center justify-center mb-6" 
+            onPress={() => router.back()}
+          >
             <Ionicons name="arrow-back" size={24} color="#374151" />
           </Pressable>
 
-          <View style={styles.headerTextContainer}>
-            <Text style={styles.title}>Welcome Back!</Text>
-            <Text style={styles.subtitle}>Sign in to continue shopping</Text>
+          <View className="mb-4">
+            <Text className="text-3xl font-bold text-gray-900 mb-2">Welcome Back!</Text>
+            <Text className="text-base text-gray-500 leading-6">Sign in to continue shopping</Text>
           </View>
 
           {/* Demo credentials info */}
-          <View style={styles.demoInfo}>
-            <Text style={styles.demoTitle}>🧪 Demo Accounts:</Text>
-            {mockUsers.map((user, index) => (
-              <Text key={index} style={styles.demoText}>
-                {user.email} / {user.password}
-              </Text>
-            ))}
+          <View className="bg-blue-50 p-4 rounded-xl border-l-4 border-blue-500">
+            <Text className="text-sm text-blue-800 font-semibold mb-2">🧪 Demo Account:</Text>
+            <Text className="text-xs text-blue-800 font-mono mb-0.5">
+              demo@daleshop.com / demo123
+            </Text>
           </View>
         </View>
 
         {/* Form */}
-        <View style={styles.form}>
+        <View className="px-6">
           <Controller
             control={control}
             name="email"
@@ -161,20 +174,28 @@ export default function LoginScreen() {
 
           {/* Forgot Password */}
           <Pressable
-            style={styles.forgotPassword}
+            className="self-end mb-6"
             onPress={() =>
               Alert.alert("Info", "Forgot password feature coming soon!")
             }
           >
-            <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
+            <Text className="text-sm text-blue-500 font-semibold">Forgot Password?</Text>
           </Pressable>
 
           {/* Login Button */}
           <Pressable
-            style={[
-              styles.loginButton,
-              (!isValid || isLoading) && styles.loginButtonDisabled,
-            ]}
+            className={`flex-row justify-center items-center py-4 rounded-xl mb-2 ${
+              (!isValid || isLoading) 
+                ? "bg-gray-400" 
+                : "bg-blue-500 shadow-lg"
+            }`}
+            style={(!isValid || isLoading) ? {} : {
+              shadowColor: '#3B82F6',
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: 0.3,
+              shadowRadius: 8,
+              elevation: 6,
+            }}
             onPress={handleSubmit(onSubmit)}
             disabled={!isValid || isLoading}
           >
@@ -183,39 +204,41 @@ export default function LoginScreen() {
                 name="refresh"
                 size={20}
                 color="#FFFFFF"
-                style={styles.loadingIcon}
+                style={{ marginRight: 8 }}
               />
             )}
-            <Text style={styles.loginButtonText}>
+            <Text className="text-white text-lg font-semibold">
               {isLoading ? "Signing In..." : "Sign In"}
             </Text>
           </Pressable>
 
           {/* Social Login Section */}
-          <View style={styles.socialSection}>
+          <View className="my-6">
             {/* Divider */}
-            <View style={styles.divider}>
-              <View style={styles.line} />
-              <Text style={styles.dividerText}>Or continue with</Text>
-              <View style={styles.line} />
+            <View className="flex-row items-center mb-6">
+              <View className="flex-1 h-px bg-gray-200" />
+              <Text className="mx-4 text-sm text-gray-400 font-medium">Or continue with</Text>
+              <View className="flex-1 h-px bg-gray-200" />
             </View>
 
             {/* Social Buttons */}
-            <View style={styles.socialContainer}>
+            <View className="flex-row gap-3">
               <Pressable
-                style={styles.socialButton}
-                onPress={() => handleSocialLogin("Google")}
+                className="flex-1 flex-row items-center justify-center py-3 px-4 border border-gray-200 rounded-xl bg-white gap-2"
+                onPress={handleGoogleSignIn}
+                disabled={isLoading}
               >
                 <Ionicons name="logo-google" size={20} color="#4285F4" />
-                <Text style={styles.socialButtonText}>Google</Text>
+                <Text className="text-base font-semibold text-gray-700">Google</Text>
               </Pressable>
 
               <Pressable
-                style={styles.socialButton}
-                onPress={() => handleSocialLogin("Apple")}
+                className="flex-1 flex-row items-center justify-center py-3 px-4 border border-gray-200 rounded-xl bg-white gap-2"
+                onPress={handleAppleSignIn}
+                disabled={isLoading}
               >
                 <Ionicons name="logo-apple" size={20} color="#000000" />
-                <Text style={styles.socialButtonText}>Apple</Text>
+                <Text className="text-base font-semibold text-gray-700">Apple</Text>
               </Pressable>
             </View>
           </View>
@@ -223,172 +246,14 @@ export default function LoginScreen() {
       </ScrollView>
 
       {/* Bottom Sign Up Link */}
-      <View style={styles.footer}>
-        <View style={styles.signUpContainer}>
-          <Text style={styles.signUpText}>Don&apos;t have an account? </Text>
+      <View className="px-6 py-6 border-t border-gray-100">
+        <View className="flex-row justify-center items-center">
+          <Text className="text-base text-gray-500">Don&apos;t have an account? </Text>
           <Pressable onPress={() => router.push("/(auth)/register")}>
-            <Text style={styles.signUpLink}>Sign Up</Text>
+            <Text className="text-base text-blue-500 font-semibold">Sign Up</Text>
           </Pressable>
         </View>
       </View>
     </KeyboardAvoidingView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  scrollView: {
-    flex: 1,
-  },
-  header: {
-    paddingTop: 60,
-    paddingHorizontal: 24,
-    paddingBottom: 32,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#F3F4F6",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 24,
-  },
-  headerTextContainer: {
-    marginBottom: 16,
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: "bold",
-    color: "#111827",
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: "#6B7280",
-    lineHeight: 24,
-  },
-  demoInfo: {
-    backgroundColor: "#EFF6FF",
-    padding: 16,
-    borderRadius: 12,
-    borderLeftWidth: 4,
-    borderLeftColor: "#3B82F6",
-  },
-  demoTitle: {
-    fontSize: 14,
-    color: "#1E40AF",
-    fontWeight: "600",
-    marginBottom: 8,
-  },
-  demoText: {
-    fontSize: 13,
-    color: "#1E40AF",
-    fontFamily: "monospace",
-    marginBottom: 2,
-  },
-  form: {
-    paddingHorizontal: 24,
-  },
-  forgotPassword: {
-    alignSelf: "flex-end",
-    marginBottom: 24,
-  },
-  forgotPasswordText: {
-    fontSize: 14,
-    color: "#3B82F6",
-    fontWeight: "600",
-  },
-  loginButton: {
-    backgroundColor: "#3B82F6",
-    paddingVertical: 16,
-    borderRadius: 12,
-    alignItems: "center",
-    marginBottom: 8,
-    shadowColor: "#3B82F6",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 6,
-    flexDirection: "row",
-    justifyContent: "center",
-  },
-  loginButtonDisabled: {
-    backgroundColor: "#9CA3AF",
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  loadingIcon: {
-    marginRight: 8,
-    transform: [{ rotate: "0deg" }],
-  },
-  loginButtonText: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "600",
-  },
-  socialSection: {
-    marginVertical: 24,
-  },
-  divider: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 24,
-  },
-  line: {
-    flex: 1,
-    height: 1,
-    backgroundColor: "#E5E7EB",
-  },
-  dividerText: {
-    marginHorizontal: 16,
-    fontSize: 14,
-    color: "#9CA3AF",
-    fontWeight: "500",
-  },
-  socialContainer: {
-    flexDirection: "row",
-    gap: 12,
-  },
-  socialButton: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    borderRadius: 12,
-    backgroundColor: "#FFFFFF",
-    gap: 8,
-  },
-  socialButtonText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#374151",
-  },
-  footer: {
-    paddingHorizontal: 24,
-    paddingVertical: 24,
-    borderTopWidth: 1,
-    borderTopColor: "#F3F4F6",
-  },
-  signUpContainer: {
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  signUpText: {
-    fontSize: 16,
-    color: "#6B7280",
-  },
-  signUpLink: {
-    fontSize: 16,
-    color: "#3B82F6",
-    fontWeight: "600",
-  },
-});
